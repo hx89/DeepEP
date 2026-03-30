@@ -396,6 +396,8 @@ class HybridEPBuffer:
         num_permuted_tokens: int = None,
         # If we use permute kernel, the output tensor will be permuted. the result can be directly used in the gemm.
         pad_multiple: int = None,
+        # Optional: caller-provided output buffer (zero-copy). If provided, DeepEP writes directly into it.
+        output_tokens: torch.Tensor = None,
         # The handle means the cached info from the first invocation of the dispatch kernel.
         # The handle includes:
         # # Output of Metadata Preprocessing
@@ -510,6 +512,7 @@ class HybridEPBuffer:
                 pad_multiple=pad_multiple,
                 non_blocking=non_blocking,
                 with_probs=probs is not None,
+                output_tokens=output_tokens,
             )
 
             handle = (
@@ -540,6 +543,8 @@ class HybridEPBuffer:
         probs: torch.Tensor = None,
         handle: tuple = None,
         pad_multiple: int = None,
+        # Optional: caller-provided output buffer (zero-copy). If provided, DeepEP writes directly into it.
+        output_tokens: torch.Tensor = None,
         # Deprecated parameters
         num_dispatched_tokens: int = None,
     ):
@@ -578,5 +583,6 @@ class HybridEPBuffer:
                 num_of_tokens_per_rank=num_of_tokens_per_rank,
                 pad_multiple=pad_multiple,
                 with_probs=probs is not None,
+                output_tokens=output_tokens,
             )
         return combined_token, combined_probs

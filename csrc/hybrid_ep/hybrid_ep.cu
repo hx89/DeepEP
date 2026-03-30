@@ -593,11 +593,11 @@ HybridEPBuffer::combine(HybridEpConfigInstance config,
 }
 
 std::tuple<torch::Tensor, c10::optional<torch::Tensor>, c10::optional<torch::Tensor>, torch::Tensor, torch::Tensor, torch::Tensor>
-HybridEPBuffer::dispatch_with_permute(HybridEpConfigInstance config, 
+HybridEPBuffer::dispatch_with_permute(HybridEpConfigInstance config,
           torch::Tensor hidden, c10::optional<torch::Tensor> probs,
           c10::optional<torch::Tensor> scaling_factor,
           torch::Tensor sparse_to_dense_map, torch::Tensor rdma_to_attn_map,
-          torch::Tensor attn_to_rdma_map, 
+          torch::Tensor attn_to_rdma_map,
           c10::optional<torch::Tensor> num_dispatched_tokens_tensor,
           c10::optional<torch::Tensor> local_expert_routing_map,
           c10::optional<torch::Tensor> row_id_map,
@@ -605,7 +605,8 @@ HybridEPBuffer::dispatch_with_permute(HybridEpConfigInstance config,
           int64_t num_of_tokens_per_rank,
           c10::optional<int64_t> pad_multiple,
           bool non_blocking,
-          bool with_probs)
+          bool with_probs,
+          c10::optional<torch::Tensor> output_tokens)
 {
  // Check the input tensors
  assert(hidden.device().is_cuda());
@@ -640,7 +641,11 @@ HybridEPBuffer::dispatch_with_permute(HybridEpConfigInstance config,
  args.num_of_tokens_per_rank = num_of_tokens_per_rank;
  args.enable_permute = true;
  args.stream = at::cuda::getCurrentCUDAStream();
- 
+ // Forward caller-provided output buffer for zero-copy
+ if (output_tokens.has_value()) {
+   args.output_tokens = output_tokens.value();
+ }
+
  // Run the full dispatch operation
  config.forward_dispatch_api = with_probs;
  auto [result_row_id_map, result_tokens_per_expert, overflow_flag] = executor.dispatch_preprocess(config, dispatch_buffers, args);
@@ -658,14 +663,15 @@ HybridEPBuffer::dispatch_with_permute(HybridEpConfigInstance config,
 }
 
 std::tuple<torch::Tensor, torch::Tensor>
-HybridEPBuffer::combine_with_unpermute(HybridEpConfigInstance config, 
+HybridEPBuffer::combine_with_unpermute(HybridEpConfigInstance config,
         torch::Tensor hidden, c10::optional<torch::Tensor> probs,
         torch::Tensor sparse_to_dense_map, torch::Tensor rdma_to_attn_map,
         torch::Tensor attn_to_rdma_map, c10::optional<torch::Tensor> num_dispatched_tokens_tensor,
         c10::optional<torch::Tensor> row_id_map,
         int64_t num_of_tokens_per_rank,
         c10::optional<int64_t> pad_multiple,
-        bool with_probs)
+        bool with_probs,
+        c10::optional<torch::Tensor> output_tokens)
 {
   // Check the input tensors
   assert(c10::elementSize(hidden.scalar_type()) == 2);
@@ -679,10 +685,16 @@ HybridEPBuffer::combine_with_unpermute(HybridEpConfigInstance config,
     assert(probs.value().dtype() == torch::kFloat32);
   }
 
-  // Construct the output tensors
+  // Construct the output tensors (use caller-provided buffer if available)
   torch::Tensor combined_tokens, combined_probs;
-  combined_tokens =torch::empty({num_of_tokens_per_rank, config.hidden_dim},
-                   torch::dtype(hidden.dtype()).device(torch::kCUDA));
+  if (output_tokens.has_value()) {
+    combined_tokens = output_tokens.value();
+    assert(combined_tokens.size(0) >= num_of_tokens_per_rank);
+    assert(combined_tokens.size(1) == config.hidden_dim);
+  } else {
+    combined_tokens = torch::empty({num_of_tokens_per_rank, config.hidden_dim},
+                     torch::dtype(hidden.dtype()).device(torch::kCUDA));
+  }
   if (with_probs) {
     combined_probs =
         torch::empty({num_of_tokens_per_rank, config.num_of_experts_per_rank *  config.num_of_ranks_per_node * config.num_of_nodes}, torch::dtype(torch::kFloat32).device(torch::kCUDA));

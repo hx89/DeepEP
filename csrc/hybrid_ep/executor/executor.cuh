@@ -41,6 +41,10 @@ public:
                                         // on the CPU, which may reduce the times of the sync
         int64_t num_of_tokens_per_rank;  // Dynamic sequence length
         cudaStream_t stream;
+
+        // Optional: caller-provided output buffers (zero-copy)
+        torch::Tensor output_tokens;
+        torch::Tensor output_scaling_factor;
     };
 
     struct CombineArgs {

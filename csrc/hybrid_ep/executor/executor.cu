@@ -240,7 +240,10 @@ Executor::dispatch_postprocess(HybridEpConfigInstance config, DispatchBuffers& d
         permute_args.token_options = args.hidden.options();
         permute_args.stream = args.stream;
         permute_args.num_of_blocks_permute_api = config.num_of_blocks_permute_api;
-        
+        // Forward caller-provided output buffers for zero-copy
+        permute_args.output_tokens = args.output_tokens;
+        permute_args.output_scaling_factor = args.output_scaling_factor;
+
         if(config.token_data_type == APP_TOKEN_DATA_TYPE::UINT16) {
             std::tie(dispatched_tokens, dispatched_scaling_factor, dispatched_probs) = 
                 permute_launcher<uint16_t, float, float>(permute_args);

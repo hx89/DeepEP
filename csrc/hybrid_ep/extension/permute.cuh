@@ -34,6 +34,11 @@ struct PermuteArgs {
   int num_of_blocks_permute_api;
   torch::TensorOptions token_options; // To record the Dtype of the input tokens from the expert mlp, maybe bf16/fp16/fp8...
   cudaStream_t stream;
+
+  // Optional: caller-provided output buffers (zero-copy)
+  torch::Tensor output_tokens;
+  torch::Tensor output_scaling_factor;
+  torch::Tensor output_probs;
 };
 
 struct UnpermuteArgs {

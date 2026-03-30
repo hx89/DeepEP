@@ -420,19 +420,35 @@
    }
    assert(args.num_permuted_token >= 0);
  
-   // Construct the output tensors
-   auto permuted_tokens =
-       torch::empty({args.num_permuted_token, args.hidden_size}, args.token_options.device(torch::kCUDA));
-  
+   // Construct the output tensors (use caller-provided buffers if available)
+   torch::Tensor permuted_tokens;
+   if (args.output_tokens.defined()) {
+     assert(args.output_tokens.size(0) >= args.num_permuted_token);
+     assert(args.output_tokens.size(1) == args.hidden_size);
+     permuted_tokens = args.output_tokens.slice(0, 0, args.num_permuted_token);
+   } else {
+     permuted_tokens = torch::empty({args.num_permuted_token, args.hidden_size}, args.token_options.device(torch::kCUDA));
+   }
+
    torch::Tensor permuted_scaling_factor, permuted_probs;
    if (args.use_fp8) {
-     permuted_scaling_factor =
-         torch::empty({args.num_permuted_token, args.scales_per_token},
-                      torch::TensorOptions().dtype(torch::kFloat32).device(torch::kCUDA));
+     if (args.output_scaling_factor.defined()) {
+       assert(args.output_scaling_factor.size(0) >= args.num_permuted_token);
+       permuted_scaling_factor = args.output_scaling_factor.slice(0, 0, args.num_permuted_token);
+     } else {
+       permuted_scaling_factor =
+           torch::empty({args.num_permuted_token, args.scales_per_token},
+                        torch::TensorOptions().dtype(torch::kFloat32).device(torch::kCUDA));
+     }
    }
    if (args.with_probs) {
-     permuted_probs = torch::empty(
-         {args.num_permuted_token}, torch::TensorOptions().dtype(torch::kFloat32).device(torch::kCUDA));
+     if (args.output_probs.defined()) {
+       assert(args.output_probs.size(0) >= args.num_permuted_token);
+       permuted_probs = args.output_probs.slice(0, 0, args.num_permuted_token);
+     } else {
+       permuted_probs = torch::empty(
+           {args.num_permuted_token}, torch::TensorOptions().dtype(torch::kFloat32).device(torch::kCUDA));
+     }
    }
  
    // Launch the kernel

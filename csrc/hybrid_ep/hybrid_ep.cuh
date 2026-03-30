@@ -49,11 +49,11 @@ public:
   
   std::tuple<torch::Tensor, c10::optional<torch::Tensor>, c10::optional<torch::Tensor>, torch::Tensor, torch::Tensor, torch::Tensor>
   dispatch_with_permute(
-            HybridEpConfigInstance config, 
+            HybridEpConfigInstance config,
             torch::Tensor hidden, c10::optional<torch::Tensor> probs,
             c10::optional<torch::Tensor> scaling_factor,
             torch::Tensor sparse_to_dense_map, torch::Tensor rdma_to_attn_map,
-            torch::Tensor attn_to_rdma_map, 
+            torch::Tensor attn_to_rdma_map,
             c10::optional<torch::Tensor> num_dispatched_tokens_tensor,
             c10::optional<torch::Tensor> local_expert_routing_map,
             c10::optional<torch::Tensor> row_id_map,
@@ -61,18 +61,20 @@ public:
             int64_t num_of_tokens_per_rank,
             c10::optional<int64_t> pad_multiple,
             bool non_blocking,
-            bool with_probs);
+            bool with_probs,
+            c10::optional<torch::Tensor> output_tokens = c10::nullopt);
 
   std::tuple<torch::Tensor, torch::Tensor>
   combine_with_unpermute(
-          HybridEpConfigInstance config, 
+          HybridEpConfigInstance config,
           torch::Tensor hidden, c10::optional<torch::Tensor> probs,
           torch::Tensor sparse_to_dense_map, torch::Tensor rdma_to_attn_map,
           torch::Tensor attn_to_rdma_map, c10::optional<torch::Tensor> num_dispatched_tokens_tensor,
           c10::optional<torch::Tensor> row_id_map,
           int64_t num_of_tokens_per_rank,
           c10::optional<int64_t> pad_multiple,
-          bool with_probs);       
+          bool with_probs,
+          c10::optional<torch::Tensor> output_tokens = c10::nullopt);
 
 private:
 #ifdef HYBRID_EP_BUILD_MULTINODE_ENABLE
